@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Diminish: watch Shell sort work</title>
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #1b1230;
+        color: #efeaf6;
+        font:
+          17px/1.65 "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 960px;
+        margin: auto;
+        padding: 48px 20px;
+      }
+      h1,
+      h2 {
+        font-family: Didot, "Bodoni 72", Georgia, serif;
+        font-weight: 500;
+        line-height: 1.1;
+      }
+      h1 {
+        font-size: clamp(3rem, 10vw, 6rem);
+        margin-bottom: 16px;
+      }
+      h2 {
+        font-size: 2rem;
+        margin: 72px 0 12px;
+      }
+      #bars {
+        display: flex;
+        align-items: flex-end;
+        gap: 3px;
+        height: 300px;
+        margin: 32px 0 16px;
+        border-bottom: 1px solid #d9b56c;
+      }
+      #bars i {
+        flex: 1;
+        background: #8061b8;
+        border-radius: 99px 99px 0 0;
+      }
+      #bars i.on {
+        background: #d9b56c;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        padding: 10px 20px;
+        border-radius: 4px;
+        border: 1px solid #d9b56c;
+        background: #1b1230;
+        color: #efeaf6;
+      }
+      button {
+        background: #d9b56c;
+        color: #1b1230;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: wait;
+      }
+      :focus-visible {
+        outline: 3px solid #b78cff;
+        outline-offset: 2px;
+      }
+      input {
+        flex: 1;
+        min-width: 220px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Order, at a distance.</h1>
+      <p>
+        Shell sort moves faraway elements first, then tightens the gap until a
+        final insertion sort finishes the job. Watch it happen.
+      </p>
+      <div
+        id="bars"
+        role="img"
+        aria-label="Bar chart of the array being sorted"
+      ></div>
+      <div class="row">
+        <button id="run">Sort the bars</button>
+        <button id="mix">Shuffle</button>
+        <label>
+          Gap sequence
+          <select id="seq">
+            <option value="ratio">Ratio 2.2</option>
+            <option value="ciura">Ciura</option>
+            <option value="shell">Shell, 1959</option>
+          </select>
+        </label>
+        <output id="stat" aria-live="polite">Ready</output>
+      </div>
+      <h2>Get source updates</h2>
+      <p>Leave your email to hear about new versions.</p>
+      <form id="join" class="row">
+        <input
+          id="email"
+          type="email"
+          required
+          placeholder="you@company.com"
+          aria-label="Email"
+        />
+        <button>Join the list</button>
+      </form>
+      <p id="msg" role="status"></p>
+    </main>
+    <script>
+      const $ = (s) => document.querySelector(s);
+      const gaps = {
+        shell: (n) => {
+          const g = [];
+          for (let h = n >> 1; h > 0; h >>= 1) g.push(h);
+          return g;
+        },
+        ratio: (n) => {
+          const g = [];
+          for (let h = n >> 1; h > 0; h = h === 2 ? 1 : Math.floor(h / 2.2))
+            g.push(h);
+          return g;
+        },
+        ciura: (n) => [701, 301, 132, 57, 23, 10, 4, 1].filter((h) => h < n)
+      };
+      let data = [];
+      const draw = (...lit) =>
+        [...$("#bars").children].forEach((b, i) => {
+          b.style.height = data[i] + "%";
+          b.className = lit.includes(i) ? "on" : "";
+        });
+      function shuffle() {
+        data = Array.from(
+          { length: 48 },
+          () => 4 + Math.floor(Math.random() * 96)
+        );
+        $("#bars").replaceChildren(
+          ...data.map(() => document.createElement("i"))
+        );
+        draw();
+        $("#stat").textContent = "Ready";
+      }
+      async function sort() {
+        const controls = ["#run", "#mix", "#seq"].map($);
+        controls.forEach((c) => (c.disabled = true));
+        let moves = 0;
+        for (const h of gaps[$("#seq").value](data.length)) {
+          for (let i = h; i < data.length; i++) {
+            const v = data[i];
+            let j = i;
+            for (; j >= h && data[j - h] > v; j -= h) {
+              data[j] = data[j - h];
+              data[j - h] = v;
+              draw(j, j - h);
+              $("#stat").textContent = `Gap ${h}, ${++moves} shifts`;
+              await new Promise((r) => setTimeout(r, 18));
+            }
+          }
+        }
+        draw();
+        $("#stat").textContent = `Sorted in ${moves} shifts`;
+        controls.forEach((c) => (c.disabled = false));
+      }
+      $("#run").onclick = sort;
+      $("#mix").onclick = shuffle;
+      $("#join").onsubmit = async (e) => {
+        e.preventDefault();
+        try {
+          const res = await fetch("/api/waitlist", {
+            method: "POST",
+            body: JSON.stringify({ email: $("#email").value })
+          });
+          if (!res.ok) throw new Error();
+          $("#msg").textContent = "You joined the list.";
+          e.target.reset();
+        } catch {
+          $("#msg").textContent =
+            "Couldn't join. Run the server, check the address and try again.";
+        }
+      };
+      shuffle();
+    </script>
+  </body>
+</html>
