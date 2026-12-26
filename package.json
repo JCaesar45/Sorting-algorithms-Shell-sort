@@ -1,0 +1,1 @@
+{"name":"diminish","type":"module","private":true,"scripts":{"start":"node server/server.ts"}}
